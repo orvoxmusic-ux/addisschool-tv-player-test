@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AddisSchool TV Player Test</title>
+<style>
+  html,body{margin:0;padding:0;background:#000;color:#fff;font-family:sans-serif;height:100%;overflow:hidden}
+  #player{position:absolute;top:0;left:0;width:100%;height:100%}
+  #msg{position:absolute;top:40%;width:100%;text-align:center;font-size:28px;line-height:1.5;padding:0 40px;box-sizing:border-box}
+  #msg code{color:#ffd54f}
+</style>
+</head>
+<body>
+<div id="player"></div>
+<div id="msg" style="display:none"></div>
+<script>
+(function () {
+  'use strict';
+  // ES5 only: Tizen 3.0 ships Chromium M47.
+  function param(name) {
+    var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search);
+    return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : '';
+  }
+  function post(type, data) {
+    var msg = { source: 'addisschool-tv-player', type: type };
+    if (data) { for (var k in data) { if (data.hasOwnProperty(k)) msg[k] = data[k]; } }
+    try { window.parent.postMessage(msg, '*'); } catch (e) {}
+  }
+  var videoId = param('v');
+  var autoplay = param('autoplay') !== '0';
+  if (!videoId) {
+    var el = document.getElementById('msg');
+    el.style.display = 'block';
+    el.innerHTML = 'AddisSchool TV player test page.<br>Usage: <code>?v=VIDEO_ID</code>' +
+      '<br>Example: <code>?v=dQw4w9WgXcQ</code>';
+    post('no-video');
+    return;
+  }
+  var player = null;
+  window.onYouTubeIframeAPIReady = function () {
+    player = new YT.Player('player', {
+      width: '100%', height: '100%', videoId: videoId,
+      playerVars: {
+        autoplay: autoplay ? 1 : 0, controls: 1, rel: 0,
+        modestbranding: 1, playsinline: 1, enablejsapi: 1,
+        origin: location.protocol + '//' + location.host
+      },
+      events: {
+        onReady: function (e) {
+          post('ready', { videoId: videoId });
+          if (autoplay) { try { e.target.playVideo(); } catch (err) {} }
+        },
+        onStateChange: function (e) {
+          var names = { '-1': 'unstarted', '0': 'ended', '1': 'playing', '2': 'paused', '3': 'buffering', '5': 'cued' };
+          post('state', { state: e.data, stateName: names[String(e.data)] || 'unknown' });
+        },
+        onError: function (e) { post('error', { code: e.data }); }
+      }
+    });
+  };
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || !player || typeof d !== 'object') return;
+    try {
+      if (d.command === 'play') player.playVideo();
+      else if (d.command === 'pause') player.pauseVideo();
+      else if (d.command === 'stop') player.stopVideo();
+      else if (d.command === 'seek' && typeof d.seconds === 'number') player.seekTo(d.seconds, true);
+      else if (d.command === 'load' && d.videoId) player.loadVideoById(d.videoId);
+    } catch (err) {}
+  }, false);
+  var tag = document.createElement('script');
+  tag.src = 'https://www.youtube.com/iframe_api';
+  document.getElementsByTagName('script')[0].parentNode.insertBefore(tag, document.getElementsByTagName('script')[0]);
+  post('loading', { videoId: videoId, origin: location.protocol + '//' + location.host });
+})();
+</script>
+</body>
+</html>

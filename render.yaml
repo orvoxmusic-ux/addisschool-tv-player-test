@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: addisschool-tv-player-test
+    runtime: static
+    plan: free
+    buildCommand: ""
+    staticPublishPath: .
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: ALLOWALL
